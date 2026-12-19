@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101410" />
+  <title>Infinite Chess</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23101410' width='64' height='64'/%3E%3Ccircle cx='32' cy='18' r='8' fill='%23f4efe4'/%3E%3Cpath d='M22 30h20l6 20H16z' fill='%23f4efe4'/%3E%3C/svg%3E" />
+  <style>
+:root {
+  color-scheme: dark;
+  --ink: #101410;
+  --ink-2: #171d19;
+  --ivory: #f4efe4;
+  --ivory-2: #fbf7f0;
+  --moss: #1f6a54;
+  --moss-deep: #184e3e;
+  --gold: #e7b34a;
+  --safe: #128a4e;
+  --danger: #d4332a;
+  --text: #f3f0e8;
+  --muted: #b7c4bc;
+  --sheet: #f7f1e6;
+  --ink-text: #17211c;
+  --serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --sq: 64px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+body {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button, p { font: inherit; }
+
+button {
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#app {
+  width: min(480px, 100%);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--ink);
+  padding-top: env(safe-area-inset-top);
+}
+
+#hud {
+  flex: 0 0 auto;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid rgba(243, 240, 232, 0.08);
+}
+
+.hud-top, .hud-stats, .rules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.tag, .hint, .seed, .lede {
+  color: var(--muted);
+}
+
+.tag {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+}
+
+.text-btn {
+  border: 0;
+  background: transparent;
+  color: var(--gold);
+  font-size: 0.95rem;
+  padding: 8px 2px;
+  min-height: 44px;
+}
+
+.hud-stats {
+  margin-top: 8px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+}
+
+.who .piece-svg {
+  width: 28px;
+  height: 28px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 64px;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stat strong {
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+#stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+
+#stage[data-mode="select"] {
+  overflow: hidden;
+}
+
+#select-root {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4px;
+}
+
+.lede {
+  margin: 0;
+  padding: 16px 18px 8px;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.mini {
+  container-type: size;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.mini-board {
+  width: min(100%, calc((100cqh - 112px) * 1.25));
+  margin-inline: auto;
+}
+
+.mini-board .rank,
+.captions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.sq {
+  position: relative;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 0 0 8%;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: 1;
+  background: var(--ivory);
+}
+
+#track .sq {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+}
+
+.sq.light { background: var(--ivory); }
+.sq.dark { background: var(--moss); }
+
+.piece-svg {
+  width: 74%;
+  height: 74%;
+  pointer-events: none;
+}
+
+.infty {
+  font-family: var(--serif);
+  font-size: 2rem;
+  color: rgba(23, 33, 28, 0.45);
+}
+
+.sq.dark .infty { color: rgba(244, 239, 228, 0.55); }
+
+.captions { padding: 6px 0 10px; }
+
+.cap-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 4px 2px 8px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+
+.cap-name {
+  font-family: var(--serif);
+  font-size: 0.98rem;
+}
+
+.cap-hint, .cap-best {
+  font-size: 0.68rem;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .cap-hint { display: none; }
+}
+
+#board-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0c100e;
+  touch-action: none;
+}
+
+#track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transition: none;
+}
+
+#track .rank {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.sq.is-player::before {
+  content: "";
+  position: absolute;
+  width: 36%;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--gold);
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.sq.is-player.selected {
+  box-shadow: inset 0 0 0 5px var(--gold);
+}
+
+.sq.cap-safe {
+  box-shadow: inset 0 0 0 5px var(--safe);
+}
+
+.sq.cap-unsafe {
+  box-shadow: inset 0 0 0 5px var(--danger);
+  outline: 2px dashed var(--danger);
+  outline-offset: -12px;
+}
+
+.sq.is-fatal {
+  box-shadow: inset 0 0 0 5px var(--danger);
+}
+
+.sq.attacked::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  top: 6px;
+  right: 6px;
+  background: rgba(168, 36, 28, 0.72);
+}
+
+.sq.dark.attacked::after {
+  background: rgba(255, 214, 206, 0.92);
+}
+
+.sq:focus-visible,
+.cap-btn:focus-visible,
+.btn:focus-visible,
+.text-btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+#bar {
+  flex: 0 0 auto;
+  padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(243, 240, 232, 0.08);
+}
+
+.hint {
+  margin: 0;
+  min-height: 2.6em;
+  text-align: center;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 14px calc(14px + env(safe-area-inset-bottom));
+  background: rgba(8, 12, 10, 0.58);
+}
+
+#overlay[hidden] { display: none !important; }
+
+.card, .rules-card {
+  width: min(440px, 100%);
+  background: var(--sheet);
+  color: var(--ink-text);
+  border-radius: 22px;
+  padding: 18px 16px 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+.kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.kicker.captured, .kicker.caught { color: var(--danger); }
+.kicker.nomove { color: #8a5a10; }
+
+.card h2, .rules-card h2 {
+  margin: 4px 0 8px;
+  font-family: var(--serif);
+  font-size: 1.8rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+
+.over-why {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.over-score {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.over-score div {
+  background: rgba(23, 33, 28, 0.06);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.over-score dt {
+  color: #5d675f;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.over-score dd {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: 1.7rem;
+}
+
+.new-best {
+  margin: 0 0 12px;
+  color: #6d5414;
+  font-weight: 700;
+}
+
+.over-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn {
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 1.05rem;
+  border: 1px solid transparent;
+}
+
+.btn.primary {
+  background: var(--moss-deep);
+  color: var(--ivory-2);
+}
+
+.btn.secondary {
+  background: transparent;
+  border-color: rgba(23, 33, 28, 0.35);
+  color: var(--ink-text);
+}
+
+.btn:active { transform: translateY(1px); }
+
+.seed {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+}
+
+#rules {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: min(460px, calc(100vw - 24px));
+}
+
+#rules::backdrop { background: rgba(8, 12, 10, 0.66); }
+
+.rules-card {
+  max-height: min(78dvh, 640px);
+  overflow: auto;
+}
+
+.rules-card h2 { font-size: 1.45rem; margin: 0; }
+
+.rules-card ul {
+  margin: 12px 0 0;
+  padding-left: 1.1rem;
+}
+
+.rules-card li {
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.is-player:not(.did-land) .piece-svg {
+  animation: bob 2.6s ease-in-out infinite;
+}
+
+.did-land .piece-svg {
+  animation: land 260ms ease;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes land {
+  from { transform: scale(0.86); }
+  to { transform: scale(1); }
+}
+
+@media (hover: hover) {
+  .sq.cap-safe:hover,
+  .sq.cap-unsafe:hover,
+  .is-starter:hover {
+    filter: brightness(1.06);
+  }
+}
+
+@media (max-height: 700px) {
+  .brand { font-size: 1.25rem; }
+  .lede { font-size: 0.9rem; padding-top: 10px; }
+  .card h2 { font-size: 1.45rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #track,
+  .piece-svg,
+  .did-land .piece-svg,
+  .is-player:not(.did-land) .piece-svg {
+    transition: none;
+    animation: none;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+/* js/rules.js */
+/**
+ * Infinite Chess — movement and attack rules.
+ *
+ * Coordinates: x is the file (0..4, left to right), y is the height
+ * (0 at the bottom, increasing upward toward infinity).
+ *
+ * Backward means a lower rank than the piece stands on. The player
+ * never moves backward. Sideways means the same rank. Forward means
+ * a higher rank.
+ *
+ * PLAYER MOVES
+ * Pawn:
+ *   - one square forward onto an empty square: (x, y+1)
+ *   - one square sideways onto an empty square: (x±1, y)
+ *   - one square diagonally forward onto an enemy: (x±1, y+1)
+ *   - not backward, not a sideways capture, not a forward capture,
+ *     and not a diagonal step onto an empty square
+ * Knight (jumps, so a piece in between does not block):
+ *   - the four L-jumps that land on a higher rank: (±1, +2) and (±2, +1)
+ *   - empty or enemy
+ *   - not the L-jumps that land lower: (±1, −2) and (±2, −1)
+ * Bishop:
+ *   - any distance diagonally forward: steps of (±1, +1)
+ *   - empty squares, or the first enemy
+ *   - cannot jump, and cannot take a backward diagonal
+ * Rook:
+ *   - any distance straight forward (0, +1) or sideways (±1, 0)
+ *   - empty squares, or the first enemy
+ *   - cannot jump, and cannot move straight backward
+ * Queen:
+ *   - rook moves plus bishop moves: forward, sideways, and diagonally
+ *     forward, any distance, empty or the first enemy
+ *   - cannot jump, and cannot move backward
+ *
+ * ENEMY ATTACKS are unchanged and use full chess geometry in every
+ * direction, including back toward the bottom of the board.
+ * Enemy pawns attack one square diagonally DOWNWARD.
+ *   ENEMY_PAWN_DY = −1 → squares (x±1, y−1).
+ *
+ * PLAYER_PAWN_DY = +1 is the pawn's forward step.
+ *
+ * There is no castling, en passant, promotion, or check. Enemies never
+ * move. A capture removes the target before the landing square is tested
+ * for attacks, so the captured piece itself does not attack the square
+ * it just left.
+ */
+
+const FILES = 5;
+
+const PIECE_TYPES = ["pawn", "knight", "bishop", "rook", "queen"];
+
+const PIECE_NAME = {
+  pawn: "Pawn",
+  knight: "Knight",
+  bishop: "Bishop",
+  rook: "Rook",
+  queen: "Queen",
+};
+
+const PIECE_HINT = {
+  pawn: "Step & take",
+  knight: "L forward",
+  bishop: "Diag. up",
+  rook: "Up or side",
+  queen: "Up & side",
+};
+
+/** Bottom rank, left to right, before the player chooses. */
+const STARTERS = [
+  { type: "pawn", x: 0 },
+  { type: "knight", x: 1 },
+  { type: "bishop", x: 2 },
+  { type: "rook", x: 3 },
+  { type: "queen", x: 4 },
+];
+
+/** Player pawn steps one square forward, toward infinity. */
+const PLAYER_PAWN_DY = 1;
+
+/**
+ * Enemy pawns attack downward, toward the bottom of the board
+ * and toward the player.
+ */
+const ENEMY_PAWN_DY = -1;
+
+const KNIGHT_DELTAS = [
+  [1, 2],
+  [2, 1],
+  [2, -1],
+  [1, -2],
+  [-1, -2],
+  [-2, -1],
+  [-2, 1],
+  [-1, 2],
+];
+
+const BISHOP_DELTAS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+const ROOK_DELTAS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+const QUEEN_DELTAS = [...ROOK_DELTAS, ...BISHOP_DELTAS];
+
+function inFile(x) {
+  return x >= 0 && x < FILES;
+}
+
+function key(x, y) {
+  return `${x},${y}`;
+}
+
+/** Enemy sliders attack in every direction. */
+function sliderDirs(type) {
+  if (type === "bishop") return BISHOP_DELTAS;
+  if (type === "rook") return ROOK_DELTAS;
+  if (type === "queen") return QUEEN_DELTAS;
+  return null;
+}
+
+/** Player sliders may go forward, sideways, or diagonally forward. Never down. */
+function playerSliderDirs(type) {
+  const dirs = sliderDirs(type);
+  if (!dirs) return [];
+  return dirs.filter(([, dy]) => dy >= 0);
+}
+
+/**
+ * Squares the player piece can geometrically land on, never on a lower rank.
+ * `hit` is true when a piece already stands there.
+ *
+ * For a pawn this list also includes the empty diagonal squares. Those are
+ * not legal pawn moves (see legalMoves); the generator uses them as places
+ * a capture can be placed.
+ *
+ * maxDist limits sliders only.
+ */
+function reachableSquares(pieceType, x, y, occupied, maxDist = 80) {
+  const occ = occupied instanceof Set ? occupied : new Set(occupied);
+  const out = [];
+
+  const push = (tx, ty, mode) => {
+    if (!inFile(tx) || ty < 0 || ty < y) return "off";
+    const hit = occ.has(key(tx, ty));
+    if (mode === "empty" && hit) return "blocked";
+    if (mode === "enemy" && !hit) return "empty";
+    if (mode === "empty" && !hit) {
+      out.push({ x: tx, y: ty, hit: false });
+      return "clear";
+    }
+    out.push({ x: tx, y: ty, hit });
+    return hit ? "hit" : "clear";
+  };
+
+  if (pieceType === "pawn") {
+    push(x, y + PLAYER_PAWN_DY, "empty");
+    push(x - 1, y, "empty");
+    push(x + 1, y, "empty");
+    for (const dx of [-1, 1]) {
+      const tx = x + dx;
+      const ty = y + PLAYER_PAWN_DY;
+      if (!inFile(tx) || ty < 0) continue;
+      const hit = occ.has(key(tx, ty));
+      out.push({ x: tx, y: ty, hit });
+    }
+    return out;
+  }
+
+  if (pieceType === "knight") {
+    for (const [dx, dy] of KNIGHT_DELTAS) {
+      if (dy < 0) continue;
+      push(x + dx, y + dy, "either");
+    }
+    return out;
+  }
+
+  const dirs = playerSliderDirs(pieceType);
+  const limit = Number.isFinite(maxDist) ? maxDist : 80;
+  for (const [dx, dy] of dirs) {
+    let tx = x + dx;
+    let ty = y + dy;
+    for (let dist = 1; dist <= limit; dist += 1) {
+      const result = push(tx, ty, "either");
+      if (result !== "clear") break;
+      tx += dx;
+      ty += dy;
+    }
+  }
+  return out;
+}
+
+/** True when this geometric square is a legal destination for the piece. */
+function isLegalLanding(pieceType, x, y, sq) {
+  if (pieceType !== "pawn") return true;
+  const dx = sq.x - x;
+  const dy = sq.y - y;
+  if (dy === 0 && Math.abs(dx) === 1) return !sq.hit;
+  if (dy === PLAYER_PAWN_DY && dx === 0) return !sq.hit;
+  if (dy === PLAYER_PAWN_DY && Math.abs(dx) === 1) return sq.hit;
+  return false;
+}
+
+function captureTargets(pieceType, x, y, enemies) {
+  const occ = new Set(enemies.map((e) => key(e.x, e.y)));
+  const map = new Map(enemies.map((e) => [key(e.x, e.y), e]));
+  const found = [];
+  for (const sq of reachableSquares(pieceType, x, y, occ, 240)) {
+    if (!sq.hit || !isLegalLanding(pieceType, x, y, sq)) continue;
+    const enemy = map.get(key(sq.x, sq.y));
+    if (enemy) found.push(enemy);
+  }
+  return found;
+}
+
+function attacksSquare(enemy, tx, ty, blocks) {
+  const dx = tx - enemy.x;
+  const dy = ty - enemy.y;
+  if (dx === 0 && dy === 0) return false;
+
+  if (enemy.type === "pawn") {
+    // Downward diagonal only. See ENEMY_PAWN_DY.
+    return dy === ENEMY_PAWN_DY && Math.abs(dx) === 1;
+  }
+
+  if (enemy.type === "knight") {
+    return KNIGHT_DELTAS.some(([kx, ky]) => kx === dx && ky === dy);
+  }
+
+  const dirs = sliderDirs(enemy.type);
+  if (!dirs) return false;
+  const sx = Math.sign(dx);
+  const sy = Math.sign(dy);
+  if (!dirs.some(([ddx, ddy]) => ddx === sx && ddy === sy)) return false;
+  if (sx !== 0 && sy !== 0 && Math.abs(dx) !== Math.abs(dy)) return false;
+
+  let x = enemy.x + sx;
+  let y = enemy.y + sy;
+  for (let guard = 0; guard < 320 && (x !== tx || y !== ty); guard += 1) {
+    if (!inFile(x) || y < 0) return false;
+    if (blocks.has(key(x, y))) return false;
+    x += sx;
+    y += sy;
+  }
+  return x === tx && y === ty;
+}
+
+/**
+ * Enemies that attack (tx, ty). The piece being captured (ignoreId) is
+ * removed first, and the occupant of the target square does not block
+ * the ray into that square.
+ */
+function squareAttackers(enemies, tx, ty, ignoreId = null) {
+  const blocks = new Set();
+  for (const enemy of enemies) {
+    if (enemy.id === ignoreId) continue;
+    if (enemy.x === tx && enemy.y === ty) continue;
+    blocks.add(key(enemy.x, enemy.y));
+  }
+  const hits = [];
+  for (const enemy of enemies) {
+    if (enemy.id === ignoreId) continue;
+    if (enemy.x === tx && enemy.y === ty) continue;
+    if (attacksSquare(enemy, tx, ty, blocks)) hits.push(enemy);
+  }
+  return hits;
+}
+
+/**
+ * Every legal destination, empty or occupied, marked safe or covered.
+ * maxY, when set, drops squares above that rank (the phone view).
+ */
+function legalMoves(pieceType, x, y, enemies, maxY = Infinity) {
+  const occ = new Set(enemies.map((e) => key(e.x, e.y)));
+  const map = new Map(enemies.map((e) => [key(e.x, e.y), e]));
+  const moves = [];
+  for (const sq of reachableSquares(pieceType, x, y, occ, 240)) {
+    if (sq.y > maxY) continue;
+    if (!isLegalLanding(pieceType, x, y, sq)) continue;
+    const enemy = sq.hit ? map.get(key(sq.x, sq.y)) ?? null : null;
+    if (sq.hit && !enemy) continue;
+    const attackers = squareAttackers(enemies, sq.x, sq.y, enemy ? enemy.id : null);
+    moves.push({
+      x: sq.x,
+      y: sq.y,
+      enemy,
+      safe: attackers.length === 0,
+      attackers,
+    });
+  }
+  return moves;
+}
+
+/** Legal captures only. Kept for the generator's capture spine. */
+function annotateCaptures(pieceType, x, y, enemies) {
+  return legalMoves(pieceType, x, y, enemies).filter((move) => move.enemy);
+}
+
+/* js/pieces.js */
+/** Original geometric chess icons. `side` is "white" (player) or "black" (enemy). */
+function pieceSvg(type, side) {
+  const fill = side === "white" ? "#fbf6ee" : "#1c1714";
+  const stroke = side === "white" ? "#241c14" : "#f6f0e6";
+  return `<svg class="piece-svg" viewBox="0 0 100 100" aria-hidden="true">${shape(type, fill, stroke)}</svg>`;
+}
+
+function shape(type, fill, stroke) {
+  const ink = `fill="${fill}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+  switch (type) {
+    case "pawn":
+      return `
+        <circle cx="50" cy="22" r="12" ${ink}/>
+        <path d="M37 40h26l9 30H28z" ${ink}/>
+        <rect x="24" y="72" width="52" height="12" rx="6" ${ink}/>`;
+    case "rook":
+      return `
+        <rect x="16" y="12" width="16" height="16" ${ink}/>
+        <rect x="42" y="12" width="16" height="16" ${ink}/>
+        <rect x="68" y="12" width="16" height="16" ${ink}/>
+        <rect x="16" y="26" width="68" height="14" ${ink}/>
+        <rect x="28" y="40" width="44" height="24" ${ink}/>
+        <rect x="16" y="66" width="68" height="16" rx="3" ${ink}/>`;
+    case "bishop":
+      return `
+        <path d="M50 6l22 32H28z" ${ink}/>
+        <path d="M50 14v16" fill="none" stroke="${stroke}" stroke-width="5" stroke-linecap="round"/>
+        <path d="M34 42h32l12 26H22z" ${ink}/>
+        <rect x="20" y="70" width="60" height="14" rx="3" ${ink}/>`;
+    case "knight":
+      return `
+        <path d="M22 86 C22 70 27 60 36 52 C30 53 24 54 19 51 C14 48 13 42 16 38 C18 35 23 32 27 30 C30 25 33 20 37 16 L36 7 L44 13 C46 11 48 10 50 10 L52 4 L58 11 C70 14 78 26 79 40 C80 56 78 72 78 86 Z" ${ink}/>
+        <path d="M58 13 C68 18 74 28 75 40 C76 56 74 72 74 84" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M63 22 L67 27 M66 31 L70 36 M68 41 L72 46" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="41" cy="27" r="2.8" fill="${stroke}" stroke="none"/>
+        <circle cx="20" cy="42" r="1.8" fill="${stroke}" stroke="none"/>
+        <path d="M24 47 C27 48 30 47 32 45" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M36 52 C44 56 50 64 52 74" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="18" y="84" width="64" height="6" rx="2" ${ink}/>
+`;
+    case "queen":
+      return `
+        <circle cx="20" cy="24" r="9" ${ink}/>
+        <circle cx="50" cy="12" r="9" ${ink}/>
+        <circle cx="80" cy="24" r="9" ${ink}/>
+        <path d="M16 34h68L72 72H28z" ${ink}/>
+        <rect x="20" y="74" width="60" height="12" rx="3" ${ink}/>`;
+    default:
+      return "";
+  }
+}
+
+/* js/layout.js */
+/**
+ * Phone board camera.
+ *
+ * `rise` is the board-space y of the bottom edge of the visible board.
+ * It increases by one rank after each move, and after the 5th move it
+ * also rises on its own. The player's square is caught once that edge
+ * has passed the top of the square: rise >= playerY + 1.
+ *
+ * topY/botY are the ranks painted. A rank that is mostly off screen is
+ * dropped, except the player's own rank, which stays until the catch.
+ */
+function boardMetrics(rise, viewW, viewH, playerY = 0) {
+  const width = Math.max(viewW, 1);
+  const height = Math.max(viewH, 1);
+  const s = width / 5;
+  const pad = Math.min(8, s * 0.12);
+  const trackBottom = pad - rise * s;
+  const visibleHeight = (y) => {
+    const bottom = trackBottom + y * s;
+    return Math.min(height, bottom + s) - Math.max(0, bottom);
+  };
+  let topY = Math.ceil(rise + (height - pad) / s);
+  while (topY > playerY && visibleHeight(topY) < s * 0.92) topY -= 1;
+  let botY = Math.max(0, Math.floor(rise));
+  while (botY < playerY && visibleHeight(botY) < s * 0.92) botY += 1;
+  if (visibleHeight(playerY) > 2) {
+    botY = Math.min(botY, playerY);
+    topY = Math.max(topY, playerY);
+  }
+  return {
+    s,
+    pad,
+    topY,
+    botY,
+    trackBottom,
+  };
+}
+
+/** True when the player's whole square has left the bottom of the board. */
+function squareHasLeft(rise, playerY) {
+  return rise >= playerY + 1;
+}
+
+/* js/generate.js */
+/**
+ * Board generator.
+ *
+ * A verified spine of safe captures is built with the same rules the
+ * player uses (see rules.js). Every time a piece is added, the whole
+ * spine is replayed: each step must be a legal capture, and the landing
+ * must not be attacked once the captured piece is removed. Enemy pawns
+ * attack downward, so a pawn placed on the diagonal in front of a landing
+ * is rejected by that replay.
+ *
+ * Opening (about the first screen, and a margin above it): the spine is
+ * long enough that a careful player has a way forward. Extra enemies are
+ * kept only when they do not break the spine. A safe side capture in this
+ * band must itself have a safe follow-up, so the start is not a dead end
+ * dressed up as a green square. One covered capture is added on the first
+ * screen when a square for it exists, so danger is visible immediately.
+ *
+ * As height increases, sliding pieces are asked to jump farther, and the
+ * mix shifts from pawns and knights toward rooks and queens. Above the
+ * middle of the climb, new enemies may not add another safe capture near
+ * the spine, so the safe landing gets rarer. The spine and the extra
+ * pieces keep going for as long as the climb does. There is no terminal
+ * wall at height 90: the rising board is what ends a slow run.
+ * Taking a covered square at any time loses at once.
+ *
+ * Rows already shown are locked. New enemies are only placed above that
+ * line, so pieces do not pop into squares the player can already see.
+ */
+
+
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function rand() {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function spineMargin(playerY) {
+  if (playerY < 18) return 9;
+  if (playerY < 40) return 6;
+  if (playerY < 64) return 4;
+  return 3;
+}
+
+function spineToY(playerY, visibleTop) {
+  const margin = spineMargin(playerY);
+  if (margin <= 0) return playerY;
+  return Math.max(playerY + margin, visibleTop + margin);
+}
+
+function planTop(run) {
+  if (!run.plan.length) return run.player.y;
+  return run.plan[run.plan.length - 1].y;
+}
+
+function endState(run) {
+  let alive = run.enemies.slice();
+  let x = run.player.x;
+  let y = run.player.y;
+  for (const step of run.plan) {
+    alive = alive.filter((e) => e.id !== step.id);
+    x = step.x;
+    y = step.y;
+  }
+  return { x, y, alive };
+}
+
+function planIsSound(run) {
+  if (squareAttackers(run.enemies, run.player.x, run.player.y, null).length > 0) return false;
+  let x = run.player.x;
+  let y = run.player.y;
+  let alive = run.enemies.slice();
+  for (const step of run.plan) {
+    const moves = annotateCaptures(run.player.type, x, y, alive);
+    const hit = moves.find((m) => m.enemy.id === step.id);
+    if (!hit || !hit.safe || hit.enemy.x !== step.x || hit.enemy.y !== step.y) return false;
+    alive = alive.filter((e) => e.id !== step.id);
+    x = step.x;
+    y = step.y;
+  }
+  return true;
+}
+
+function pushEnemy(run, type, x, y) {
+  const enemy = { id: run.nextId++, type, x, y };
+  run.enemies.push(enemy);
+  return enemy;
+}
+
+function removeEnemy(run, id) {
+  const index = run.enemies.findIndex((e) => e.id === id);
+  if (index >= 0) run.enemies.splice(index, 1);
+}
+
+function isPlanId(run, id) {
+  return run.plan.some((step) => step.id === id);
+}
+
+function preferredGain(piece, y) {
+  if (piece === "pawn") return [1, 1];
+  if (piece === "knight") return [1, 2];
+  if (piece === "bishop") {
+    if (y < 22) return [1, 2];
+    if (y < 55) return [2, 3];
+    return [2, 4];
+  }
+  // Gains stay inside a phone viewport so the landing is on screen.
+  if (y < 16) return [1, 3];
+  if (y < 36) return [2, 4];
+  if (y < 60) return [3, 5];
+  return [4, 5];
+}
+
+function seekDist(piece, y) {
+  if (piece === "pawn") return 1;
+  if (piece === "knight") return 2;
+  const [, maxG] = preferredGain(piece, y);
+  return piece === "bishop" ? Math.max(4, maxG) : Math.min(6, maxG + 1);
+}
+
+function weightsFor(y) {
+  if (y < 14) return { pawn: 3, knight: 5, bishop: 2, rook: 3, queen: 0 };
+  if (y < 32) return { pawn: 3, knight: 3, bishop: 3, rook: 3, queen: 1 };
+  if (y < 55) return { pawn: 2, knight: 2, bishop: 3, rook: 4, queen: 3 };
+  return { pawn: 1, knight: 2, bishop: 2, rook: 4, queen: 5 };
+}
+
+function shuffledTypes(y, rng, greedy) {
+  if (greedy) return ["knight", "rook", "bishop", "pawn", "queen"];
+  const weights = weightsFor(y);
+  const pool = Object.keys(weights).filter((type) => weights[type] > 0);
+  const order = [];
+  while (pool.length) {
+    const total = pool.reduce((sum, type) => sum + weights[type], 0);
+    let roll = rng() * total;
+    let index = pool.length - 1;
+    for (let i = 0; i < pool.length; i += 1) {
+      roll -= weights[pool[i]];
+      if (roll <= 0) {
+        index = i;
+        break;
+      }
+    }
+    order.push(pool.splice(index, 1)[0]);
+  }
+  return order;
+}
+
+function rankLandings(landings, anchorY, minG, maxG, rng, greedy) {
+  const scored = landings.map((sq) => {
+    const gain = sq.y - anchorY;
+    let score;
+    if (greedy) score = gain > 0 ? 80 - gain : -80;
+    else if (gain <= 0) score = -100 + gain;
+    else if (gain < minG) score = 8 + gain;
+    else if (gain > maxG) score = 28 - (gain - maxG) * 3;
+    else score = 48 + gain * 4;
+    score += rng() * 2.5;
+    return { sq, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.map((entry) => entry.sq);
+}
+
+function commitNew(run, type, x, y) {
+  if (!inFile(x) || y <= run.lockedY) return false;
+  if (x === run.player.x && y === run.player.y) return false;
+  if (run.enemies.some((e) => e.x === x && e.y === y)) return false;
+  const enemy = pushEnemy(run, type, x, y);
+  run.plan.push({ x, y, id: enemy.id });
+  if (planIsSound(run)) return true;
+  run.plan.pop();
+  removeEnemy(run, enemy.id);
+  return false;
+}
+
+function appendPlanStep(run) {
+  const end = endState(run);
+  const [minG, maxG] = preferredGain(run.player.type, end.y);
+  const occupied = new Set(end.alive.map((e) => key(e.x, e.y)));
+  let landings = reachableSquares(run.player.type, end.x, end.y, occupied, seekDist(run.player.type, end.y))
+    .filter((sq) => !sq.hit && sq.y > end.y && sq.y > run.lockedY);
+  landings = rankLandings(landings, end.y, minG, maxG, run.rng, run.greedy);
+  const types = shuffledTypes(Math.max(end.y + 1, 1), run.rng, run.greedy);
+  for (const sq of landings) {
+    for (const type of types) {
+      if (commitNew(run, type, sq.x, sq.y)) return true;
+    }
+  }
+
+  const planned = new Set(run.plan.map((step) => step.id));
+  const existing = annotateCaptures(run.player.type, end.x, end.y, end.alive)
+    .filter((move) => move.safe && move.enemy.y > end.y && !planned.has(move.enemy.id));
+  existing.sort((a, b) => {
+    const score = (gain) => {
+      if (gain < minG) return gain;
+      if (gain > maxG) return 20 - gain;
+      return 30 + gain;
+    };
+    return score(b.enemy.y - end.y) - score(a.enemy.y - end.y);
+  });
+  for (const move of existing) {
+    run.plan.push({ x: move.enemy.x, y: move.enemy.y, id: move.enemy.id });
+    if (planIsSound(run)) return true;
+    run.plan.pop();
+  }
+  return false;
+}
+
+function simulatePlan(run) {
+  const positions = [];
+  let alive = run.enemies.slice();
+  let x = run.player.x;
+  let y = run.player.y;
+  positions.push({ x, y, alive, nextId: run.plan[0]?.id ?? null });
+  for (let i = 0; i < run.plan.length; i += 1) {
+    const step = run.plan[i];
+    alive = alive.filter((e) => e.id !== step.id);
+    positions.push({
+      x: step.x,
+      y: step.y,
+      alive,
+      nextId: run.plan[i + 1]?.id ?? null,
+    });
+  }
+  return positions;
+}
+
+function deadEndIds(run) {
+  const ids = new Set();
+  const positions = simulatePlan(run);
+  for (let i = 0; i < positions.length && i < 7; i += 1) {
+    const pos = positions[i];
+    if (pos.y >= 22) continue;
+    const moves = annotateCaptures(run.player.type, pos.x, pos.y, pos.alive);
+    for (const move of moves) {
+      if (!move.safe) continue;
+      if (pos.nextId && move.enemy.id === pos.nextId) continue;
+      const alive = pos.alive.filter((e) => e.id !== move.enemy.id);
+      const follow = annotateCaptures(run.player.type, move.enemy.x, move.enemy.y, alive);
+      if (!follow.some((next) => next.safe)) ids.add(move.enemy.id);
+    }
+  }
+  return ids;
+}
+
+function nearbySafeIds(run) {
+  const ids = new Set();
+  const positions = simulatePlan(run);
+  for (let i = 0; i < positions.length && i < 4; i += 1) {
+    const pos = positions[i];
+    const moves = annotateCaptures(run.player.type, pos.x, pos.y, pos.alive);
+    for (const move of moves) if (move.safe) ids.add(move.enemy.id);
+  }
+  return ids;
+}
+
+function maxPerRow(y) {
+  if (y < 20) return 2;
+  if (y < 48) return 2;
+  if (y < 75) return 2;
+  return 1;
+}
+
+function density(y) {
+  if (y < 16) return 0.4;
+  if (y < 36) return 0.32;
+  if (y < 60) return 0.22;
+  return 0.12;
+}
+
+function tryGarnish(run, type, x, y) {
+  const police = run.player.y < 16 && y < 24;
+  // Safe squares are no longer thinned out on purpose. The rising board
+  // is what makes a slow climb fail.
+  const narrow = false;
+  const beforeDead = police ? deadEndIds(run) : null;
+  const beforeSafe = narrow ? nearbySafeIds(run) : null;
+  const enemy = pushEnemy(run, type, x, y);
+  let ok = planIsSound(run);
+  if (ok && beforeDead) {
+    const after = deadEndIds(run);
+    for (const id of after) {
+      if (!beforeDead.has(id)) ok = false;
+    }
+  }
+  if (ok && beforeSafe) {
+    const after = nearbySafeIds(run);
+    for (const id of after) {
+      if (!beforeSafe.has(id)) ok = false;
+    }
+  }
+  if (!ok) removeEnemy(run, enemy.id);
+  return ok;
+}
+
+function sprinkle(run, y0, y1) {
+  for (let y = y0; y <= y1; y += 1) {
+    if (y <= 0) continue;
+    const cap = maxPerRow(y);
+    let onRow = run.enemies.filter((e) => e.y === y).length;
+    const files = [0, 1, 2, 3, 4];
+    for (let i = files.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(run.rng() * (i + 1));
+      [files[i], files[j]] = [files[j], files[i]];
+    }
+    for (const x of files) {
+      if (onRow >= cap) break;
+      if (run.rng() > density(y)) continue;
+      if (x === run.player.x && y === run.player.y) continue;
+      if (run.enemies.some((e) => e.x === x && e.y === y)) continue;
+      const types = shuffledTypes(y, run.rng, false);
+      let placed = false;
+      for (const type of types) {
+        if (tryGarnish(run, type, x, y)) {
+          placed = true;
+          break;
+        }
+      }
+      if (placed) onRow += 1;
+    }
+  }
+}
+
+function ensureMinFill(run, y0, y1) {
+  for (let y = y0; y <= y1; y += 1) {
+    if (y <= 0 || y >= 20) continue;
+    if (run.enemies.some((e) => e.y === y)) continue;
+    const files = [0, 1, 2, 3, 4];
+    for (const x of files) {
+      if (x === run.player.x && y === run.player.y) continue;
+      let placed = false;
+      for (const type of ["knight", "pawn", "rook", "bishop"]) {
+        if (tryGarnish(run, type, x, y)) {
+          placed = true;
+          break;
+        }
+      }
+      if (placed) break;
+    }
+  }
+}
+
+function hasGrown(before, after) {
+  for (const id of after) if (!before.has(id)) return true;
+  return false;
+}
+
+function addOpeningTrap(run, visibleTop) {
+  const startMoves = annotateCaptures(run.player.type, run.player.x, run.player.y, run.enemies);
+  if (startMoves.some((move) => !move.safe)) return;
+  const beforeDead = deadEndIds(run);
+  const occupied = new Set(run.enemies.map((e) => key(e.x, e.y)));
+  occupied.add(key(run.player.x, run.player.y));
+  const planned = new Set(run.plan.map((step) => key(step.x, step.y)));
+  const ceiling = Math.max(3, Math.min(visibleTop, 6));
+  const reach = reachableSquares(run.player.type, run.player.x, run.player.y, occupied, 4).filter(
+    (sq) => !sq.hit && sq.y > run.player.y && sq.y <= ceiling && !planned.has(key(sq.x, sq.y)),
+  );
+  let attempts = 0;
+  for (const sq of reach) {
+    const protectors = [];
+    for (const dx of [-1, 1]) protectors.push({ type: "pawn", x: sq.x + dx, y: sq.y - ENEMY_PAWN_DY });
+    for (const [dx, dy] of KNIGHT_DELTAS) protectors.push({ type: "knight", x: sq.x + dx, y: sq.y + dy });
+    for (const protector of protectors) {
+      if (attempts++ > 90) return;
+      if (!inFile(protector.x) || protector.y <= 0 || protector.y <= run.lockedY) continue;
+      if (occupied.has(key(protector.x, protector.y)) || planned.has(key(protector.x, protector.y))) continue;
+      if (protector.x === sq.x && protector.y === sq.y) continue;
+      for (const targetType of ["knight", "rook", "bishop", "pawn"]) {
+        const protectorPiece = pushEnemy(run, protector.type, protector.x, protector.y);
+        const target = pushEnemy(run, targetType, sq.x, sq.y);
+        const moves = annotateCaptures(run.player.type, run.player.x, run.player.y, run.enemies);
+        const trap = moves.find((move) => move.enemy.id === target.id);
+        const ok = planIsSound(run)
+          && trap
+          && !trap.safe
+          && moves.some((move) => move.safe)
+          && !hasGrown(beforeDead, deadEndIds(run));
+        if (ok) return;
+        removeEnemy(run, target.id);
+        removeEnemy(run, protectorPiece.id);
+      }
+    }
+  }
+}
+
+function repairDeadEnds(run) {
+  if (run.player.y >= 16) return;
+  const skip = new Set();
+  for (let guard = 0; guard < 36; guard += 1) {
+    const victim = [...deadEndIds(run)].find((id) => !skip.has(id) && !isPlanId(run, id));
+    if (!victim) return;
+    const enemy = run.enemies.find((e) => e.id === victim);
+    if (!enemy || enemy.y <= run.lockedY) {
+      skip.add(victim);
+      continue;
+    }
+    removeEnemy(run, victim);
+    if (!planIsSound(run)) {
+      run.enemies.push(enemy);
+      skip.add(victim);
+    }
+  }
+}
+
+function protectPlayer(run) {
+  for (let guard = 0; guard < 12; guard += 1) {
+    const attackers = squareAttackers(run.enemies, run.player.x, run.player.y, null);
+    if (!attackers.length) return;
+    const victim = attackers.find((enemy) => !isPlanId(run, enemy.id) && enemy.y > run.lockedY);
+    if (!victim) return;
+    removeEnemy(run, victim.id);
+  }
+}
+
+function extendSpine(run, visibleTop) {
+  const margin = spineMargin(run.player.y);
+  const target = spineToY(run.player.y, visibleTop);
+  let guard = 0;
+  while (margin > 0 && planTop(run) < target && guard < 48) {
+    guard += 1;
+    const before = planTop(run);
+    if (!appendPlanStep(run)) break;
+    if (planTop(run) <= before) break;
+  }
+}
+
+function ensureFirstStep(run) {
+  if (run.player.y !== 0) return;
+  for (let guard = 0; guard < 24; guard += 1) {
+    const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
+    if (moves.some((move) => move.safe)) return;
+    const victim = run.enemies.find((enemy) => !isPlanId(run, enemy.id) && enemy.y <= 3 && enemy.y > run.lockedY);
+    if (!victim) return;
+    removeEnemy(run, victim.id);
+    if (!planIsSound(run)) {
+      run.enemies.push(victim);
+      return;
+    }
+  }
+}
+
+function ensureAhead(run, visibleTop) {
+  if (run.over) return;
+  extendSpine(run, visibleTop);
+  const top = planTop(run);
+  const from = Math.max(1, run.garnishUntil + 1, run.lockedY + 1);
+  const to = Math.max(top, Math.ceil(visibleTop) + 2);
+  if (to >= from) {
+    sprinkle(run, from, to);
+    if (run.player.y < 16) ensureMinFill(run, from, Math.min(to, 18));
+    run.garnishUntil = Math.max(run.garnishUntil, to);
+  }
+  if (!run.taught && run.player.y === 0 && run.lockedY < 0) {
+    addOpeningTrap(run, visibleTop);
+    run.taught = true;
+  }
+  if (run.player.y < 16) repairDeadEnds(run);
+  protectPlayer(run);
+  if (run.lockedY < 0) ensureFirstStep(run);
+  ensureSafeSquare(run);
+}
+
+function playerIsSafe(run) {
+  return squareAttackers(run.enemies, run.player.x, run.player.y, null).length === 0;
+}
+
+function hasSafeMove(run) {
+  const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
+  return moves.length === 0 || moves.some((move) => move.safe);
+}
+
+function coveringAttackers(run) {
+  const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
+  const seen = new Set();
+  const attackers = [];
+  for (const move of moves) {
+    for (const enemy of move.attackers) {
+      if (seen.has(enemy.id) || isPlanId(run, enemy.id)) continue;
+      seen.add(enemy.id);
+      attackers.push(enemy);
+    }
+  }
+  attackers.sort((a, b) => b.id - a.id);
+  return attackers;
+}
+
+function ensureSafeSquare(run) {
+  if (hasSafeMove(run) && playerIsSafe(run)) return;
+  const snapshot = run.enemies.slice();
+  for (let guard = 0; guard < 16; guard += 1) {
+    if (hasSafeMove(run) && playerIsSafe(run)) return;
+    const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
+    const score = new Map();
+    for (const move of moves) {
+      for (const enemy of move.attackers) {
+        if (isPlanId(run, enemy.id)) continue;
+        score.set(enemy.id, (score.get(enemy.id) || 0) + 1);
+      }
+    }
+    const ranked = [...score.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    if (!ranked.length) break;
+    removeEnemy(run, ranked[0][0]);
+    let opened = 0;
+    while (!playerIsSafe(run) && opened < 4) {
+      const hit = squareAttackers(run.enemies, run.player.x, run.player.y, null)
+        .find((enemy) => !isPlanId(run, enemy.id));
+      if (!hit) break;
+      removeEnemy(run, hit.id);
+      opened += 1;
+    }
+    if (!playerIsSafe(run)) break;
+  }
+  if (!hasSafeMove(run) || !playerIsSafe(run)) run.enemies = snapshot;
+}
+
+function blankRun(pieceType, startX, seed) {
+  return {
+    seed,
+    rng: mulberry32(seed >>> 0),
+    player: { type: pieceType, x: startX, y: 0 },
+    enemies: [],
+    plan: [],
+    nextId: 1,
+    lockedY: -1,
+    garnishUntil: 0,
+    taught: false,
+    greedy: false,
+    height: 0,
+    moves: 0,
+    rise: 0,
+    autoHeight: null,
+    over: null,
+  };
+}
+
+function fillOpening(run, visibleTop, greedy) {
+  run.enemies = [];
+  run.plan = [];
+  run.nextId = 1;
+  run.garnishUntil = 0;
+  run.taught = false;
+  run.greedy = greedy;
+  run.over = null;
+  run.moves = 0;
+  run.rise = 0;
+  run.autoHeight = null;
+  extendSpine(run, visibleTop);
+  const top = planTop(run);
+  if (top >= 1) {
+    sprinkle(run, 1, top);
+    ensureMinFill(run, 1, Math.min(top, 18));
+    run.garnishUntil = top;
+  }
+  addOpeningTrap(run, visibleTop);
+  run.taught = true;
+  repairDeadEnds(run);
+  protectPlayer(run);
+  ensureFirstStep(run);
+  ensureSafeSquare(run);
+  run.greedy = false;
+}
+
+function createRun(pieceType, startX, seed, visibleTop = 10) {
+  const run = blankRun(pieceType, startX, seed);
+  fillOpening(run, visibleTop, false);
+  if (run.plan.length < 6) fillOpening(run, visibleTop, true);
+  return run;
+}
+
+function noteSeen(run, topY) {
+  if (Number.isFinite(topY) && topY > run.lockedY) run.lockedY = topY;
+}
+
+function playMove(run, x, y, visibleTop) {
+  if (run.over) return { ok: false, reason: "over" };
+  const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
+  const move = moves.find((candidate) => candidate.x === x && candidate.y === y);
+  if (!move) return { ok: false, reason: "illegal" };
+
+  if (move.enemy) {
+    run.enemies = run.enemies.filter((enemy) => enemy.id !== move.enemy.id);
+    if (run.plan[0] && run.plan[0].id === move.enemy.id) run.plan.shift();
+    else run.plan = [];
+  } else if (run.plan.length) {
+    run.plan = [];
+  }
+
+  run.player = { type: run.player.type, x, y };
+  run.height = Math.max(run.height, y);
+  run.moves = (run.moves || 0) + 1;
+  if (run.moves === MOVES_BEFORE_AUTO_RISE) run.autoHeight = run.height;
+
+  const attackers = squareAttackers(run.enemies, run.player.x, run.player.y, null);
+  if (attackers.length > 0) {
+    run.over = { reason: "captured", attackers };
+    return { ok: true, over: run.over };
+  }
+
+  const ahead = Number.isFinite(visibleTop) ? visibleTop : run.player.y + 12;
+  ensureAhead(run, ahead);
+
+  const next = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
+  if (next.length === 0) {
+    run.over = { reason: "nomove" };
+    return { ok: true, over: run.over };
+  }
+  return { ok: true, over: null, moves: next.length };
+}
+
+/** Auto-rise starts after this many moves, and it starts at the slowest level. */
+const MOVES_BEFORE_AUTO_RISE = 5;
+
+/** Height gained after auto-rise begins before the next, faster level. */
+const RANKS_PER_LEVEL = 10;
+
+/**
+ * Seconds for the board to rise one rank, one entry per level.
+ * Level 0 is the speed on the 5th move. Each later level is one step
+ * faster, on the classic Tetris curve: early steps are small, later
+ * steps are steeper. It does not jump straight to the fast end.
+ */
+const RISE_SECONDS_BY_LEVEL = [1.6, 1.43, 1.27, 1.1, 0.93, 0.77, 0.6, 0.43, 0.27, 0.2];
+
+function riseLevel(run) {
+  const origin = run.autoHeight == null ? run.height : run.autoHeight;
+  const gained = Math.max(0, run.height - origin);
+  const index = Math.floor(gained / RANKS_PER_LEVEL);
+  return Math.min(RISE_SECONDS_BY_LEVEL.length - 1, index);
+}
+
+function riseSeconds(run) {
+  return RISE_SECONDS_BY_LEVEL[riseLevel(run)];
+}
+
+/** The player's square has left the bottom of the visible board. */
+function caughtByBoard(rise, playerY) {
+  return rise >= playerY + 1;
+}
+
+function describeRun(run) {
+  return {
+    player: { ...run.player },
+    height: run.height,
+    seed: run.seed,
+    plan: run.plan.map((step) => ({ ...step })),
+    over: run.over
+      ? {
+          ...run.over,
+          attackers: run.over.attackers?.map((enemy) => ({ ...enemy })),
+        }
+      : null,
+    enemies: run.enemies.map((enemy) => ({ ...enemy })),
+  };
+}
+
+/* js/store.js */
+const BEST_KEY = "infinite-chess-best-v1";
+
+function emptyBest() {
+  return { pawn: 0, knight: 0, bishop: 0, rook: 0, queen: 0 };
+}
+
+function loadBest(storage = globalThis.localStorage) {
+  const best = emptyBest();
+  if (!storage) return best;
+  try {
+    const raw = JSON.parse(storage.getItem(BEST_KEY) || "{}");
+    if (!raw || typeof raw !== "object") return best;
+    for (const type of PIECE_TYPES) {
+      const n = Number(raw[type]);
+      if (Number.isFinite(n) && n > 0) best[type] = Math.floor(n);
+    }
+  } catch {
+    return emptyBest();
+  }
+  return best;
+}
+
+function saveBest(best, storage = globalThis.localStorage) {
+  if (!storage) return;
+  try {
+    storage.setItem(BEST_KEY, JSON.stringify(best));
+  } catch {
+    // Private mode and full disks should not crash the climb.
+  }
+}
+
+/* js/main.js */
+const app = document.querySelector("#app");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const state = {
+  mode: "select",
+  run: null,
+  selected: false,
+  justMoved: false,
+  bests: loadBest(),
+  bestAtStart: 0,
+  pending: null,
+  shownRise: 0,
+  paintSig: "",
+  loopOn: false,
+  lastTick: 0,
+};
+
+app.innerHTML = `
+  <header id="hud"></header>
+  <main id="stage"></main>
+  <footer id="bar"></footer>
+  <div id="overlay" hidden></div>
+  <dialog id="rules"></dialog>
+  <p id="live" class="sr-only" aria-live="polite"></p>
+`;
+
+const hud = document.querySelector("#hud");
+const stage = document.querySelector("#stage");
+const bar = document.querySelector("#bar");
+const overlay = document.querySelector("#overlay");
+const rules = document.querySelector("#rules");
+const live = document.querySelector("#live");
+
+rules.innerHTML = rulesMarkup();
+
+app.addEventListener("click", onClick);
+window.addEventListener("resize", () => {
+  if (state.mode === "play") render();
+});
+
+boot();
+
+function boot() {
+  const params = new URLSearchParams(location.search);
+  const piece = params.get("piece");
+  const seedParam = params.get("seed");
+  if (PIECE_TYPES.includes(piece)) {
+    const starter = STARTERS.find((entry) => entry.type === piece);
+    const seed = seedParam == null ? randomSeed() : Number(seedParam);
+    startGame(starter.type, starter.x, Number.isFinite(seed) ? seed : randomSeed());
+    return;
+  }
+  render();
+}
+
+function randomSeed() {
+  return Math.floor(Math.random() * 0x7fffffff);
+}
+
+function startGame(type, file, seed = randomSeed()) {
+  stopLoop();
+  state.pending = { type, x: file, seed: seed >>> 0 };
+  state.run = null;
+  state.selected = false;
+  state.justMoved = false;
+  state.shownRise = 0;
+  state.paintSig = "";
+  state.bestAtStart = state.bests[type] || 0;
+  state.mode = "play";
+  stage.dataset.mode = "";
+  overlay.hidden = true;
+  delete overlay.dataset.shown;
+  render();
+}
+
+function goSelect() {
+  stopLoop();
+  state.mode = "select";
+  state.run = null;
+  state.selected = false;
+  state.pending = null;
+  stage.dataset.mode = "";
+  overlay.hidden = true;
+  delete overlay.dataset.shown;
+  render();
+}
+
+function render() {
+  if (state.mode === "select") renderSelect();
+  else renderPlay();
+}
+
+function renderSelect() {
+  if (stage.dataset.mode !== "select") {
+    stage.dataset.mode = "select";
+    stage.innerHTML = `<div id="select-root"></div>`;
+  }
+  hud.innerHTML = `
+    <div class="hud-top">
+      <p class="brand">Infinite Chess</p>
+      <button type="button" class="text-btn" data-action="rules">Rules</button>
+    </div>
+    <p class="tag">Move forward or sideways. Never back.</p>
+  `;
+  const ranks = [];
+  for (let y = 3; y >= 0; y -= 1) {
+    let squares = "";
+    for (let x = 0; x < 5; x += 1) {
+      const tone = (x + y) % 2 === 0 ? "light" : "dark";
+      const starter = y === 0 ? STARTERS.find((entry) => entry.x === x) : null;
+      if (starter) {
+        const best = state.bests[starter.type];
+        const bestLabel = best > 0 ? `best height ${best}` : "no best yet";
+        squares += `<button type="button" class="sq ${tone} is-starter" data-action="choose" data-piece="${starter.type}" data-file="${x}" aria-label="${PIECE_NAME[starter.type]}, ${bestLabel}">${pieceSvg(starter.type, "white")}</button>`;
+      } else if (y === 3 && x === 2) {
+        squares += `<div class="sq ${tone}"><span class="infty" aria-hidden="true">∞</span></div>`;
+      } else {
+        squares += `<div class="sq ${tone}"></div>`;
+      }
+    }
+    ranks.push(`<div class="rank">${squares}</div>`);
+  }
+  const captions = STARTERS.map((starter) => {
+    const best = state.bests[starter.type];
+    return `<button type="button" class="cap-btn" data-action="choose" data-piece="${starter.type}" data-file="${starter.x}">
+      <span class="cap-name">${PIECE_NAME[starter.type]}</span>
+      <span class="cap-hint">${PIECE_HINT[starter.type]}</span>
+      <span class="cap-best">Best ${best > 0 ? best : "—"}</span>
+    </button>`;
+  }).join("");
+  document.querySelector("#select-root").innerHTML = `
+    <p class="lede">Pick a piece on the bottom rank. Move forward or sideways, never toward the bottom. Your pawn steps one square up or sideways onto an empty square, and captures diagonally up. Each move lifts the board one rank.</p>
+    <div class="mini">
+      <div class="mini-board" role="group" aria-label="Choose a piece">${ranks.join("")}</div>
+      <div class="captions">${captions}</div>
+    </div>
+  `;
+  bar.innerHTML = `<p class="hint">An attacked landing ends the climb. Best heights are saved on this device.</p>`;
+}
+
+function renderPlay() {
+  if (stage.dataset.mode !== "play") {
+    stage.dataset.mode = "play";
+    stage.innerHTML = `<div id="board-view"><div id="track"></div></div>`;
+  }
+  const view = document.querySelector("#board-view");
+  const rect = view.getBoundingClientRect();
+  const width = rect.width || view.clientWidth || 360;
+  const height = rect.height || view.clientHeight || 560;
+  if (!state.run) {
+    const preview = boardMetrics(0, width, height, 0);
+    state.run = createRun(state.pending.type, state.pending.x, state.pending.seed, preview.topY);
+    state.shownRise = state.run.rise;
+    state.paintSig = "";
+  }
+  const run = state.run;
+  const metrics = boardMetrics(state.shownRise, width, height, run.player.y);
+  ensureAhead(run, metrics.topY + 3);
+  paintTrack(metrics);
+  noteSeen(run, metrics.topY);
+  paintHud();
+  paintBar();
+  paintOverlay();
+  if (!run.over) startLoop();
+  else stopLoop();
+}
+
+function paintHud() {
+  const run = state.run;
+  const best = state.bests[run.player.type] || 0;
+  hud.innerHTML = `
+    <div class="hud-top">
+      <p class="brand">Infinite Chess</p>
+      <button type="button" class="text-btn" data-action="rules">Rules</button>
+    </div>
+    <div class="hud-stats">
+      <span class="who">${pieceSvg(run.player.type, "white")}<span>${PIECE_NAME[run.player.type]}</span></span>
+      <span class="stat"><span class="stat-label">Height</span><strong id="height">${run.height}</strong></span>
+      <span class="stat"><span class="stat-label">Best</span><strong>${best > 0 ? best : "—"}</strong></span>
+    </div>
+  `;
+}
+
+function paintBar() {
+  const run = state.run;
+  let hint = "Tap your piece, then a highlighted square.";
+  if (state.selected && !run.over) {
+    hint = "Solid outline is safe. Dashed outline gets you captured.";
+  } else if (!run.over && run.moves >= MOVES_BEFORE_AUTO_RISE) {
+    hint = `Rising · level ${riseLevel(run) + 1}`;
+  } else if (!run.over && run.moves > 0) {
+    hint = "Each move lifts the board one rank.";
+  } else if (run.over?.reason === "nomove") {
+    hint = "No legal square from here.";
+  } else if (run.over?.reason === "caught") {
+    hint = "The board rose past your piece.";
+  } else if (run.over?.reason === "captured") {
+    hint = "That square was attacked.";
+  }
+  bar.innerHTML = `<p class="hint">${hint}</p>`;
+}
+
+function currentMoves(metrics) {
+  const run = state.run;
+  const maxY = metrics ? metrics.topY : Infinity;
+  return legalMoves(run.player.type, run.player.x, run.player.y, run.enemies, maxY);
+}
+
+function paintTrack(metrics) {
+  const run = state.run;
+  const track = document.querySelector("#track");
+  const top = metrics.topY + 1;
+  const bot = Math.max(0, metrics.botY);
+  const moves = currentMoves(metrics);
+  const showMoves = state.selected || Boolean(run.over);
+  const ranks = [];
+  for (let y = top; y >= bot; y -= 1) {
+    let squares = "";
+    for (let x = 0; x < 5; x += 1) {
+      squares += squareMarkup(run, moves, showMoves, x, y);
+    }
+    ranks.push(
+      `<div class="rank" style="bottom:${y * metrics.s}px;height:${metrics.s}px">${squares}</div>`,
+    );
+  }
+  track.style.height = `${(top + 2) * metrics.s}px`;
+  track.style.transition = "none";
+  track.style.bottom = `${metrics.trackBottom}px`;
+  track.innerHTML = ranks.join("");
+  state.paintSig = `${metrics.topY}:${metrics.botY}:${Math.round(metrics.s)}`;
+  if (state.justMoved) {
+    track.querySelector(".is-player")?.classList.add("did-land");
+    state.justMoved = false;
+  }
+}
+
+function squareMarkup(run, moves, showMoves, x, y) {
+  const tone = (x + y) % 2 === 0 ? "light" : "dark";
+  const playerHere = run.player.x === x && run.player.y === y;
+  const enemy = run.enemies.find((piece) => piece.x === x && piece.y === y);
+  const move = moves.find((candidate) => candidate.x === x && candidate.y === y);
+  const classes = ["sq", tone];
+  if (playerHere) {
+    classes.push("is-player");
+    if (state.selected) classes.push("selected");
+    if (run.over?.reason === "captured" || run.over?.reason === "caught") classes.push("is-fatal");
+  }
+  if (showMoves && move?.safe) classes.push("cap-safe");
+  if (showMoves && move && !move.safe) classes.push("cap-unsafe");
+  // A pip only on attacked legal squares, and only before the rings are
+  // showing, so danger stays readable without dotting the whole board.
+  if (move && !move.safe && !showMoves) classes.push("attacked");
+
+  let label;
+  if (playerHere) {
+    label = `Your ${PIECE_NAME[run.player.type]} at height ${y}. ${state.selected ? "Showing moves." : "Tap to show moves."}`;
+  } else if (move?.safe && showMoves && enemy) {
+    label = `Safe capture, enemy ${enemy.type} at height ${y}`;
+  } else if (move && !move.safe && showMoves && enemy) {
+    label = `Covered capture, enemy ${enemy.type} at height ${y}. Landing here loses.`;
+  } else if (move?.safe && showMoves) {
+    label = `Safe square at height ${y}`;
+  } else if (move && !move.safe && showMoves) {
+    label = `Attacked square at height ${y}. Landing here loses.`;
+  } else if (enemy) {
+    label = `Enemy ${enemy.type} at height ${y}`;
+  } else {
+    label = `Empty square at height ${y}`;
+  }
+
+  const icon = playerHere
+    ? pieceSvg(run.player.type, "white")
+    : enemy
+      ? pieceSvg(enemy.type, "black")
+      : "";
+  return `<button type="button" class="${classes.join(" ")}" data-x="${x}" data-y="${y}" aria-label="${label}">${icon}</button>`;
+}
+
+function paintOverlay() {
+  const run = state.run;
+  if (!run?.over) {
+    overlay.hidden = true;
+    delete overlay.dataset.shown;
+    return;
+  }
+  const copy = lossCopy(run.over);
+  const best = state.bests[run.player.type] || 0;
+  const fresh = run.height > state.bestAtStart && run.height > 0;
+  overlay.hidden = false;
+  overlay.innerHTML = `
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="over-title">
+      <p class="kicker ${run.over.reason}">${copy.kicker}</p>
+      <h2 id="over-title">${copy.title}</h2>
+      <p class="over-why">${copy.why}</p>
+      <dl class="over-score">
+        <div><dt>Height</dt><dd>${run.height}</dd></div>
+        <div><dt>Best ${PIECE_NAME[run.player.type]}</dt><dd>${best > 0 ? best : "—"}</dd></div>
+      </dl>
+      ${fresh ? `<p class="new-best">New best for the ${PIECE_NAME[run.player.type].toLowerCase()}</p>` : ""}
+      <div class="over-actions">
+        <button type="button" class="btn primary" data-action="retry">Climb again</button>
+        <button type="button" class="btn secondary" data-action="menu">Choose piece</button>
+      </div>
+      <p class="seed">Board ${run.seed}</p>
+    </div>
+  `;
+  if (!overlay.dataset.shown) {
+    overlay.dataset.shown = "1";
+    queueMicrotask(() => overlay.querySelector("[data-action='retry']")?.focus());
+  }
+}
+
+function attackerSentence(types) {
+  if (types.length === 1) return `A ${types[0]} attacks that square.`;
+  if (types.length === 2) return `A ${types[0]} and a ${types[1]} attack that square.`;
+  const middle = types.slice(1, -1).map((type) => `a ${type}`).join(", ");
+  const comma = middle ? `, ${middle}` : "";
+  return `A ${types[0]}${comma}, and a ${types[types.length - 1]} attack that square.`;
+}
+
+function lossCopy(over) {
+  if (over.reason === "captured") {
+    const types = [...new Set(over.attackers.map((enemy) => enemy.type))];
+    return { kicker: "Captured", title: "You landed under attack", why: attackerSentence(types) };
+  }
+  if (over.reason === "caught") {
+    return {
+      kicker: "Caught",
+      title: "The board rose past you",
+      why: "The rising board pushed your piece off the bottom.",
+    };
+  }
+  return {
+    kicker: "No move",
+    title: "No legal square",
+    why: "This piece has nowhere it is allowed to move.",
+  };
+}
+
+function onClick(event) {
+  const button = event.target.closest("[data-action], [data-x]");
+  if (!button || !app.contains(button)) return;
+  const action = button.dataset.action;
+  if (action === "rules") {
+    rules.showModal();
+    return;
+  }
+  if (action === "close-rules") {
+    rules.close();
+    return;
+  }
+  if (action === "choose") {
+    startGame(button.dataset.piece, Number(button.dataset.file));
+    return;
+  }
+  if (action === "retry") {
+    const type = state.run.player.type;
+    const starter = STARTERS.find((entry) => entry.type === type);
+    startGame(type, starter.x);
+    return;
+  }
+  if (action === "menu") {
+    goSelect();
+    return;
+  }
+  if (button.dataset.x != null) onSquare(Number(button.dataset.x), Number(button.dataset.y));
+}
+
+function onSquare(x, y) {
+  const run = state.run;
+  if (!run || run.over) return;
+  if (x === run.player.x && y === run.player.y) {
+    state.selected = !state.selected;
+    render();
+    return;
+  }
+  if (!state.selected) return;
+  const view = document.querySelector("#board-view").getBoundingClientRect();
+  const metrics = boardMetrics(state.shownRise, view.width || 360, view.height || 560, run.player.y);
+  const moves = currentMoves(metrics);
+  const move = moves.find((candidate) => candidate.x === x && candidate.y === y);
+  if (!move) {
+    state.selected = false;
+    render();
+    return;
+  }
+  const result = playMove(run, x, y, metrics.topY + 3);
+  if (!result.ok) return;
+  if (!result.over) {
+    run.rise += 1;
+    if (run.moves === MOVES_BEFORE_AUTO_RISE) {
+      live.textContent = "The board is rising.";
+    }
+  }
+  state.justMoved = true;
+  state.selected = false;
+  rememberHeight();
+  render();
+  if (result.over) {
+    announce(result);
+    buzz(result);
+  } else {
+    live.textContent = `${PIECE_NAME[run.player.type]} moved to height ${run.player.y}.`;
+  }
+}
+
+function startLoop() {
+  if (state.loopOn) return;
+  state.loopOn = true;
+  state.lastTick = performance.now();
+  requestAnimationFrame(tick);
+}
+
+function stopLoop() {
+  state.loopOn = false;
+}
+
+function tick(now) {
+  if (!state.loopOn) return;
+  const run = state.run;
+  if (!run || state.mode !== "play" || run.over) {
+    state.loopOn = false;
+    return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (now - state.lastTick) / 1000));
+  state.lastTick = now;
+
+  const levelBefore = run.moves >= MOVES_BEFORE_AUTO_RISE ? riseLevel(run) : -1;
+  if (run.moves >= MOVES_BEFORE_AUTO_RISE) {
+    run.rise += dt / riseSeconds(run);
+  }
+
+  if (reduceMotion) {
+    state.shownRise = run.rise;
+  } else {
+    const gap = run.rise - state.shownRise;
+    state.shownRise += gap * Math.min(1, dt / 0.14);
+    if (Math.abs(run.rise - state.shownRise) < 0.002) state.shownRise = run.rise;
+  }
+
+  if (caughtByBoard(state.shownRise, run.player.y) || (caughtByBoard(run.rise, run.player.y) && run.rise - state.shownRise < 0.03)) {
+    state.shownRise = run.player.y + 1;
+    run.over = { reason: "caught" };
+    rememberHeight();
+    stopLoop();
+    renderPlay();
+    announce({ over: run.over });
+    buzz({ over: run.over });
+    return;
+  }
+
+  const view = document.querySelector("#board-view");
+  if (view) {
+    const rect = view.getBoundingClientRect();
+    const metrics = boardMetrics(state.shownRise, rect.width || 360, rect.height || 560, run.player.y);
+    const sig = `${metrics.topY}:${metrics.botY}:${Math.round(metrics.s)}`;
+    if (sig !== state.paintSig) {
+      ensureAhead(run, metrics.topY + 3);
+      paintTrack(metrics);
+      noteSeen(run, metrics.topY);
+    } else {
+      const track = document.querySelector("#track");
+      if (track) track.style.bottom = `${metrics.trackBottom}px`;
+    }
+  }
+
+  if (run.moves >= MOVES_BEFORE_AUTO_RISE && riseLevel(run) !== levelBefore) paintBar();
+  requestAnimationFrame(tick);
+}
+
+function rememberHeight() {
+  const run = state.run;
+  if (!run) return;
+  if (run.height > (state.bests[run.player.type] || 0)) {
+    state.bests[run.player.type] = run.height;
+    saveBest(state.bests);
+  }
+}
+
+function announce(result) {
+  if (!result?.over) {
+    live.textContent = `${PIECE_NAME[state.run.player.type]} moved to height ${state.run.player.y}.`;
+    return;
+  }
+  const copy = lossCopy(result.over);
+  live.textContent = `${copy.kicker}. ${copy.why} Height ${state.run.height}.`;
+}
+
+function buzz(result) {
+  if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+  try {
+    navigator.vibrate(result?.over ? [16, 36, 16] : 8);
+  } catch {
+    // Vibration is optional.
+  }
+}
+
+function rulesMarkup() {
+  const them = ENEMY_PAWN_DY < 0
+    ? "down, toward the bottom of the board and toward you"
+    : "up, away from you";
+  return `
+    <div class="rules-card">
+      <div class="rules-head">
+        <h2>How climbing works</h2>
+        <button type="button" class="text-btn" data-action="close-rules">Close</button>
+      </div>
+      <ul>
+        <li>You may move to an empty square or capture an enemy. You may move forward or sideways, and diagonally where your piece allows. You may not move backward, toward the bottom of the board.</li>
+        <li>Your pawn steps one square forward onto an empty square, or one square sideways onto an empty square, and captures one square diagonally forward. It cannot move backward, capture sideways, or capture straight forward.</li>
+        <li>Knights jump in an L, but only the four jumps that land higher. Bishops move any distance on a forward diagonal. Rooks move any distance forward or sideways. Queens do both. Sliding pieces cannot jump over a piece.</li>
+        <li>Enemy pawns attack one square diagonally <strong>${them}</strong>. Other enemies attack the same way those pieces move, in every direction.</li>
+        <li>The piece you capture is removed before the landing is checked. If any other enemy attacks that square, you are captured and the run ends.</li>
+        <li>Each move lifts the board one rank. After your 5th move the board also rises on its own. It starts slow, then steps up a level every 10 ranks, like Tetris.</li>
+        <li>If the rising board pushes your piece off the bottom of the screen, the run ends. If your piece has no legal square at all, the run ends and says so.</li>
+        <li>Height is the highest rank you have reached. The best height for each piece stays on this device.</li>
+      </ul>
+    </div>
+  `;
+}
+
+window.__INFINITE_CHESS__ = {
+  get state() {
+    return state;
+  },
+  startGame,
+  goSelect,
+};
+
+  </script>
+</body>
+</html>
