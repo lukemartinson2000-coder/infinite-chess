@@ -1679,10 +1679,15 @@ window.addEventListener("resize", () => {
   if (state.mode === "play") render();
 });
 
+/* Move hints (green/red outlines and danger dots) are off for players.
+ * Add ?hints=1 to the address to turn them on for testing. */
+let HINTS_ON = false;
+
 boot();
 
 function boot() {
   const params = new URLSearchParams(location.search);
+  HINTS_ON = params.get("hints") === "1";
   const piece = params.get("piece");
   const seedParam = params.get("seed");
   if (PIECE_TYPES.includes(piece)) {
@@ -1824,8 +1829,8 @@ function paintHud() {
 
 function paintBar() {
   const run = state.run;
-  let hint = "Tap your piece, then a highlighted square.";
-  if (state.selected && !run.over) {
+  let hint = HINTS_ON ? "Tap your piece, then a highlighted square." : "Tap a square your piece can reach.";
+  if (HINTS_ON && state.selected && !run.over) {
     hint = "Solid outline is safe. Dashed outline gets you captured.";
   } else if (!run.over && run.moves >= MOVES_BEFORE_AUTO_RISE) {
     hint = `Rising · level ${riseLevel(run) + 1}`;
@@ -1853,7 +1858,7 @@ function paintTrack(metrics) {
   const top = metrics.topY + 1;
   const bot = Math.max(0, metrics.botY);
   const moves = currentMoves(metrics);
-  const showMoves = state.selected || Boolean(run.over);
+  const showMoves = HINTS_ON && (state.selected || Boolean(run.over));
   const ranks = [];
   for (let y = top; y >= bot; y -= 1) {
     let squares = "";
@@ -1890,11 +1895,13 @@ function squareMarkup(run, moves, showMoves, x, y) {
   if (showMoves && move && !move.safe) classes.push("cap-unsafe");
   // A pip only on attacked legal squares, and only before the rings are
   // showing, so danger stays readable without dotting the whole board.
-  if (move && !move.safe && !showMoves) classes.push("attacked");
+  if (HINTS_ON && move && !move.safe && !showMoves) classes.push("attacked");
 
   let label;
   if (playerHere) {
-    label = `Your ${PIECE_NAME[run.player.type]} at height ${y}. ${state.selected ? "Showing moves." : "Tap to show moves."}`;
+    label = `Your ${PIECE_NAME[run.player.type]} at height ${y}. ${HINTS_ON ? (state.selected ? "Showing moves." : "Tap to show moves.") : ""}`;
+  } else if (move && !HINTS_ON) {
+    label = enemy ? `Enemy ${enemy.type} at height ${y}` : `Square at height ${y}`;
   } else if (move?.safe && showMoves && enemy) {
     label = `Safe capture, enemy ${enemy.type} at height ${y}`;
   } else if (move && !move.safe && showMoves && enemy) {
@@ -2015,7 +2022,7 @@ function onSquare(x, y) {
     render();
     return;
   }
-  if (!state.selected) return;
+  if (HINTS_ON && !state.selected) return;
   const view = document.querySelector("#board-view").getBoundingClientRect();
   const metrics = boardMetrics(state.shownRise, view.width || 360, view.height || 560, run.player.y);
   const moves = currentMoves(metrics);
