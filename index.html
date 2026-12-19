@@ -307,6 +307,33 @@ button {
   box-shadow: inset 0 0 0 5px var(--danger);
 }
 
+/* The enemy that captured you, shown after the run ends. */
+.sq.took-you {
+  box-shadow: inset 0 0 0 5px var(--danger), 0 0 0 3px rgba(255, 236, 180, 0.95);
+  z-index: 2;
+}
+
+.sq.took-you .piece-svg {
+  filter: drop-shadow(0 0 6px rgba(212, 51, 42, 0.95));
+}
+
+.took-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  padding: 1px 6px 2px;
+  border-radius: 99px;
+  background: var(--danger);
+  color: #fff7f2;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .sq.attacked::after {
   content: "";
   position: absolute;
@@ -356,6 +383,12 @@ button {
 }
 
 #overlay[hidden] { display: none !important; }
+
+/* After a loss the card moves to whichever end of the board leaves your
+ * piece and the enemy that took you visible. The dimming stays light so
+ * that piece can still be read. */
+#overlay.dock-top { align-items: flex-start; }
+#overlay.see-through { background: rgba(8, 12, 10, 0.22); }
 
 .card, .rules-card {
   width: min(440px, 100%);
@@ -936,7 +969,35 @@ function boardMetrics(rise, viewW, viewH, playerY = 0) {
     topY,
     botY,
     trackBottom,
+    viewH: height,
   };
+}
+
+/**
+ * How much of the piece icon on rank y is inside the board view, from 0 to 1.
+ * The icon is the middle 74% of its square.
+ */
+function pieceSeenFraction(metrics, y) {
+  const s = metrics.s;
+  const viewH = metrics.viewH;
+  const squareBottom = metrics.trackBottom + y * s;
+  const inset = s * 0.13;
+  const iconBottom = squareBottom + inset;
+  const iconTop = squareBottom + s - inset;
+  const visible = Math.min(iconTop, viewH) - Math.max(iconBottom, 0);
+  return Math.max(0, visible) / (iconTop - iconBottom);
+}
+
+/** A piece counts as seen once at least a third of its icon is on screen. */
+function pieceIsSeen(metrics, y) {
+  return pieceSeenFraction(metrics, y) >= 0.34;
+}
+
+/** Enemies that attack the square and are visible on the board right now. */
+function seenAttackers(enemies, tx, ty, metrics) {
+  const hits = squareAttackers(enemies, tx, ty, null);
+  if (!metrics || !Number.isFinite(metrics.viewH)) return hits;
+  return hits.filter((enemy) => pieceIsSeen(metrics, enemy.y));
 }
 
 /** True when the player's whole square has left the bottom of the board. */
@@ -1524,7 +1585,7 @@ function noteSeen(run, topY) {
   if (Number.isFinite(topY) && topY > run.lockedY) run.lockedY = topY;
 }
 
-function playMove(run, x, y, visibleTop) {
+function playMove(run, x, y, visibleTop, isSeen = null) {
   if (run.over) return { ok: false, reason: "over" };
   const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies);
   const move = moves.find((candidate) => candidate.x === x && candidate.y === y);
@@ -1543,7 +1604,9 @@ function playMove(run, x, y, visibleTop) {
   run.moves = (run.moves || 0) + 1;
   if (run.moves === MOVES_BEFORE_AUTO_RISE) run.autoHeight = run.height;
 
-  const attackers = squareAttackers(run.enemies, run.player.x, run.player.y, null);
+  let attackers = squareAttackers(run.enemies, run.player.x, run.player.y, null);
+  // Enemies the player cannot see yet cannot take the piece out.
+  if (typeof isSeen === "function") attackers = attackers.filter(isSeen);
   if (attackers.length > 0) {
     run.over = { reason: "captured", attackers };
     return { ok: true, over: run.over };
@@ -1849,7 +1912,12 @@ function paintBar() {
 function currentMoves(metrics) {
   const run = state.run;
   const maxY = metrics ? metrics.topY : Infinity;
-  return legalMoves(run.player.type, run.player.x, run.player.y, run.enemies, maxY);
+  const moves = legalMoves(run.player.type, run.player.x, run.player.y, run.enemies, maxY);
+  if (!metrics || !Number.isFinite(metrics.viewH)) return moves;
+  return moves.map((move) => {
+    const attackers = move.attackers.filter((enemy) => pieceIsSeen(metrics, enemy.y));
+    return { ...move, attackers, safe: attackers.length === 0 };
+  });
 }
 
 function paintTrack(metrics) {
@@ -1891,6 +1959,10 @@ function squareMarkup(run, moves, showMoves, x, y) {
     if (state.selected) classes.push("selected");
     if (run.over?.reason === "captured" || run.over?.reason === "caught") classes.push("is-fatal");
   }
+  const tookYou = Boolean(
+    enemy && run.over?.reason === "captured" && run.over.attackers?.some((a) => a.id === enemy.id),
+  );
+  if (tookYou) classes.push("took-you");
   if (showMoves && move?.safe) classes.push("cap-safe");
   if (showMoves && move && !move.safe) classes.push("cap-unsafe");
   // A pip only on attacked legal squares, and only before the rings are
@@ -1910,6 +1982,8 @@ function squareMarkup(run, moves, showMoves, x, y) {
     label = `Safe square at height ${y}`;
   } else if (move && !move.safe && showMoves) {
     label = `Attacked square at height ${y}. Landing here loses.`;
+  } else if (tookYou) {
+    label = `Enemy ${enemy.type} at height ${y} took you out`;
   } else if (enemy) {
     label = `Enemy ${enemy.type} at height ${y}`;
   } else {
@@ -1921,7 +1995,8 @@ function squareMarkup(run, moves, showMoves, x, y) {
     : enemy
       ? pieceSvg(enemy.type, "black")
       : "";
-  return `<button type="button" class="${classes.join(" ")}" data-x="${x}" data-y="${y}" aria-label="${label}">${icon}</button>`;
+  const tag = tookYou ? `<span class="took-tag">Took you</span>` : "";
+  return `<button type="button" class="${classes.join(" ")}" data-x="${x}" data-y="${y}" aria-label="${label}">${icon}${tag}</button>`;
 }
 
 function paintOverlay() {
@@ -1935,6 +2010,7 @@ function paintOverlay() {
   const best = state.bests[run.player.type] || 0;
   const fresh = run.height > state.bestAtStart && run.height > 0;
   overlay.hidden = false;
+  overlay.classList.remove("dock-top", "see-through");
   overlay.innerHTML = `
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="over-title">
       <p class="kicker ${run.over.reason}">${copy.kicker}</p>
@@ -1952,10 +2028,34 @@ function paintOverlay() {
       <p class="seed">Board ${run.seed}</p>
     </div>
   `;
+  if (run.over.reason === "captured") dockOverlay();
   if (!overlay.dataset.shown) {
     overlay.dataset.shown = "1";
     queueMicrotask(() => overlay.querySelector("[data-action='retry']")?.focus());
   }
+}
+
+/** Put the loss card at the end of the screen that covers neither your
+ * piece nor the enemy that took you. */
+function dockOverlay() {
+  const card = overlay.querySelector(".card");
+  if (!card) return;
+  const marks = [...document.querySelectorAll("#track .is-player, #track .took-you")];
+  if (!marks.length) return;
+  const box = overlay.getBoundingClientRect();
+  const cardH = card.getBoundingClientRect().height;
+  const pad = 16;
+  const bottomZoneTop = box.bottom - pad - cardH - 8;
+  const topZoneBottom = box.top + pad + cardH + 8;
+  const overlaps = (zoneTop, zoneBottom) =>
+    marks.some((el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > zoneTop && r.top < zoneBottom;
+    });
+  const hitsBottom = overlaps(bottomZoneTop, box.bottom);
+  const hitsTop = overlaps(box.top, topZoneBottom);
+  if (hitsBottom && !hitsTop) overlay.classList.add("dock-top");
+  else if (hitsBottom && hitsTop) overlay.classList.add("see-through");
 }
 
 function attackerSentence(types) {
@@ -1969,7 +2069,13 @@ function attackerSentence(types) {
 function lossCopy(over) {
   if (over.reason === "captured") {
     const types = [...new Set(over.attackers.map((enemy) => enemy.type))];
-    return { kicker: "Captured", title: "You landed under attack", why: attackerSentence(types) };
+    const names = types.map((type) => PIECE_NAME[type].toLowerCase());
+    const who = names.length === 1 ? `The marked ${names[0]}` : `The marked ${names.slice(0, -1).join(", ")}${names.length > 2 ? "," : ""} and ${names[names.length - 1]}`;
+    return {
+      kicker: "Captured",
+      title: "You landed under attack",
+      why: `${who} took you out.`,
+    };
   }
   if (over.reason === "caught") {
     return {
@@ -2032,7 +2138,7 @@ function onSquare(x, y) {
     render();
     return;
   }
-  const result = playMove(run, x, y, metrics.topY + 3);
+  const result = playMove(run, x, y, metrics.topY + 3, (enemy) => pieceIsSeen(metrics, enemy.y));
   if (!result.ok) return;
   if (!result.over) {
     run.rise += 1;
@@ -2158,7 +2264,7 @@ function rulesMarkup() {
         <li>Your pawn steps one square forward onto an empty square, or one square sideways onto an empty square, and captures one square diagonally forward. It cannot move backward, capture sideways, or capture straight forward.</li>
         <li>Knights jump in an L, but only the four jumps that land higher. Bishops move any distance on a forward diagonal. Rooks move any distance forward or sideways. Queens do both. Sliding pieces cannot jump over a piece.</li>
         <li>Enemy pawns attack one square diagonally <strong>${them}</strong>. Other enemies attack the same way those pieces move, in every direction.</li>
-        <li>The piece you capture is removed before the landing is checked. If any other enemy attacks that square, you are captured and the run ends.</li>
+        <li>The piece you capture is removed before the landing is checked. If any other enemy you can see attacks that square, you are captured and the run ends. An enemy that is still off the board cannot take you out.</li>
         <li>Each move lifts the board one rank. After your 5th move the board also rises on its own. It starts slow, then steps up a level every 10 ranks, like Tetris.</li>
         <li>If the rising board pushes your piece off the bottom of the screen, the run ends. If your piece has no legal square at all, the run ends and says so.</li>
         <li>Height is the highest rank you have reached. The best height for each piece stays on this device.</li>
